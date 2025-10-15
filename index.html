@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>生年月日 相性占い</title>
+  <style>
+    :root{
+      --bg:#f7f7fb; --card:#fff; --text:#1f2330; --muted:#6b7280;
+      --accent:#7c8cff; --love:#fda4af;
+      --shadow:0 12px 30px rgba(0,0,0,.08); --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(900px 500px at 10% -10%, var(--accent), transparent),var(--bg);
+      font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    .wrap{max-width:940px;margin:40px auto;padding:0 16px}
+    .title{font-size:clamp(20px,3vw,28px);font-weight:800;color:var(--text)}
+    .sub{color:var(--muted);margin-top:6px}
+    .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+    .grid{display:grid;gap:16px}
+    @media (min-width:860px){.grid{grid-template-columns:1fr 1fr}}
+    .person h3{margin:.2rem 0 .8rem;font-size:16px}
+    label{display:block;font-size:12px;color:var(--muted);margin:6px 0 8px}
+    select{width:100%;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;font-size:15px}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+    button{
+      border:0;background:var(--accent);color:#fff;border-radius:14px;padding:12px 18px;font-weight:700;
+      cursor:pointer;box-shadow:0 6px 18px rgba(124,140,255,.35);transition:transform .05s ease}
+    button:active{transform:translateY(1px)}
+    .modes{display:flex;gap:10px;justify-content:center;margin-top:25px}
+    .mode-btn{border:2px solid transparent;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;transition:all .2s ease}
+    .mode-btn.active.friend{background:var(--accent);color:#fff}
+    .mode-btn.active.love{background:var(--love);color:#fff}
+    .mode-btn.friend:not(.active):hover{border-color:var(--accent);color:var(--accent)}
+    .mode-btn.love:not(.active):hover{border-color:var(--love);color:var(--love)}
+    .result{margin-top:20px}
+    .score{display:flex;align-items:center;gap:10px;font-size:32px;font-weight:800;margin:2px 0 8px}
+    .badge{font-size:12px;padding:6px 10px;border-radius:999px;background:#eef2ff;color:#3730a3}
+    .meter{height:12px;border-radius:999px;background:#eef2ff;overflow:hidden}
+    .bar{height:100%;width:0%;background:linear-gradient(90deg,#60a5fa,#7c8cff);transition:width .5s ease}
+    .points{margin:10px 0 0;color:var(--text)}
+    .ok{color:#10b981} .warn{color:#f59e0b} .bad{color:#ef4444}
+    footer{margin:24px 0 10px;color:var(--muted);font-size:12px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">生年月日 相性占い</h1>
+    <p class="sub">月と日にちを選ぶだけで、ふたりの相性をチェックできます💫</p>
+
+    <div class="card grid">
+      <div class="person">
+        <h3>相手 A</h3>
+        <label>生まれ月</label>
+        <select id="a-month"></select>
+        <label>生まれ日</label>
+        <select id="a-day" disabled></select>
+      </div>
+      <div class="person">
+        <h3>相手 B</h3>
+        <label>生まれ月</label>
+        <select id="b-month"></select>
+        <label>生まれ日</label>
+        <select id="b-day" disabled></select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="calc">占う</button>
+    </div>
+
+    <div class="modes">
+      <div id="friendMode" class="mode-btn friend active">🤝 友情モード</div>
+      <div id="loveMode" class="mode-btn love">💘 恋愛モード</div>
+    </div>
+
+    <div class="card result" id="result" style="display:none">
+      <div class="score"><span id="scoreVal">—</span><span id="scoreLabel" class="badge">—</span></div>
+      <div class="meter"><div id="scoreBar" class="bar"></div></div>
+      <ul class="points" id="advice"></ul>
+    </div>
+
+    <footer>© 生年月日相性ラボ</footer>
+  </div>
+
+<script>
+/* ===== 月日UI（初期は「—」） ===== */
+const aM=document.getElementById("a-month"),aD=document.getElementById("a-day"),
+      bM=document.getElementById("b-month"),bD=document.getElementById("b-day");
+
+function addPlaceholder(sel,text="—"){
+  const ph=document.createElement("option");
+  ph.value=""; ph.textContent=text; ph.disabled=true; ph.selected=true;
+  sel.appendChild(ph);
+}
+function fillMonths(sel){
+  sel.innerHTML="";
+  addPlaceholder(sel,"—");
+  for(let m=1;m<=12;m++){ const o=document.createElement("option"); o.value=m; o.textContent=`${m}月`; sel.appendChild(o); }
+}
+function daysInMonth(m){ if([1,3,5,7,8,10,12].includes(m))return 31; if([4,6,9,11].includes(m))return 30; return 29; }
+function fillDays(sel,month){
+  sel.innerHTML=""; addPlaceholder(sel,"—");
+  if(!month){ sel.disabled=true; return; }
+  sel.disabled=false;
+  const max=daysInMonth(month);
+  for(let d=1; d<=max; d++){ const o=document.createElement("option"); o.value=d; o.textContent=`${d}日`; sel.appendChild(o); }
+}
+[aM,bM].forEach(s=>fillMonths(s));
+fillDays(aD,null); fillDays(bD,null);
+
+[aM].forEach(s=>s.addEventListener("change",()=>fillDays(aD,+aM.value||null)));
+[bM].forEach(s=>s.addEventListener("change",()=>fillDays(bD,+bM.value||null)));
+
+/* ===== 星座ロジック（非表示） ===== */
+function zodiacIndex(m,d){const x=m*100+d;
+  if(x>=321&&x<=419)return 0;if(x>=420&&x<=520)return 1;if(x>=521&&x<=620)return 2;if(x>=621&&x<=722)return 3;
+  if(x>=723&&x<=822)return 4;if(x>=823&&x<=922)return 5;if(x>=923&&x<=1022)return 6;if(x>=1023&&x<=1121)return 7;
+  if(x>=1122&&x<=1221)return 8;if(x>=1222||x<=119)return 9;if(x>=120&&x<=218)return 10;return 11;}
+const elements={0:"fire",1:"earth",2:"air",3:"water",4:"fire",5:"earth",6:"air",7:"water",8:"fire",9:"earth",10:"air",11:"water"};
+function baseCompat(e1,e2){
+  if(e1===e2)return 88;
+  const good=new Set(["fire-air","air-fire","earth-water","water-earth"]);
+  const mid=new Set(["fire-earth","earth-fire","air-water","water-air"]);
+  if(good.has(`${e1}-${e2}`))return 78;
+  if(mid.has(`${e1}-${e2}`))return 66;
+  return 54;
+}
+function dayOffset(m,d){return ((m*13+d)%7)-3;}
+function compatibility(aM,aD,bM,bD){
+  const z1=zodiacIndex(aM,aD),z2=zodiacIndex(bM,bD);
+  const e1=elements[z1],e2=elements[z2];
+  let score=baseCompat(e1,e2);
+  const near=Math.abs((aM*30+aD)-(bM*30+bD));
+  score+=Math.max(0,6-Math.floor(near/20));
+  score+=(dayOffset(aM,aD)+dayOffset(bM,bD))/2;
+  return Math.round(Math.max(20,Math.min(98,score)));
+}
+
+/* ===== アドバイス ===== */
+function adviceList(score,mode){
+  if(mode==="love"){
+    if(score>=86)return["運命的な引き寄せ。出会いに感謝を忘れずに。","相手を信じる勇気が奇跡を起こす。"];
+    if(score>=76)return["思いやりの言葉を増やすと関係が深まる。","2人の世界を大切にして。"];
+    if(score>=66)return["ペースの違いを受け入れることで安定。","素直な気持ちは早めに伝えるのが吉。"];
+    if(score>=56)return["焦らず相手の心のペースに寄り添って。","一緒に新しいことを始めると絆UP。"];
+    return["お互いの違いを面白がる気持ちを忘れずに。","距離を置く時間も愛を育てる。"];
+  } else {
+    if(score>=86)return["価値観がピタリ！ずっと一緒に笑っていられる関係。","困ったときは自然に支え合える最高の相棒。"];
+    if(score>=76)return["長く付き合える安心感。気を使わず話せる相手。","共通の趣味でさらに仲が深まりそう。"];
+    if(score>=66)return["少し意見がぶつかっても、素直に謝れる関係。","一緒にいると成長し合えるコンビ。"];
+    if(score>=56)return["理解に時間がかかるけど、本音で話すと距離が縮む。","違うタイプほど刺激的な友情になる予感。"];
+    return["無理せず距離を保てば、良い関係を保てる。","共通の友達を通じて自然と仲良くなれそう。"];
+  }
+}
+
+/* ===== UI更新 ===== */
+const scoreVal=document.getElementById("scoreVal"),
+      scoreLabel=document.getElementById("scoreLabel"),
+      scoreBar=document.getElementById("scoreBar"),
+      advice=document.getElementById("advice"),
+      result=document.getElementById("result");
+
+let currentMode="friend";
+let lastScore=null; // 直近のスコアを保持（モード切替時に再計算不要）
+function labelFromScore(score){
+  if(score>=86)return{text:"最高レベルの引力",cls:"ok"};
+  if(score>=76)return{text:"とても相性が良い",cls:"ok"};
+  if(score>=66)return{text:"噛み合うポイント多数",cls:""};
+  if(score>=56)return{text:"工夫で伸びる余地あり",cls:"warn"};
+  return{text:"価値観調整がカギ",cls:"bad"};
+}
+
+function canCompute(){
+  return aM.value && aD.value && bM.value && bD.value;
+}
+
+function computeScoreFromCurrent(){
+  if(!canCompute()) return null;
+  return compatibility(+aM.value,+aD.value,+bM.value,+bD.value);
+}
+
+function render(score){
+  const {text,cls}=labelFromScore(score);
+  scoreVal.textContent=`${score} / 100`;
+  scoreLabel.textContent=text;
+  scoreLabel.className=`badge ${cls}`;
+  scoreBar.style.width=`${score}%`;
+  advice.innerHTML="";
+  adviceList(score,currentMode).forEach(t=>{
+    const li=document.createElement("li"); li.textContent=t; advice.appendChild(li);
+  });
+  result.style.display="block";
+}
+
+/* ===== ボタン ===== */
+document.getElementById("calc").addEventListener("click",()=>{
+  const s = computeScoreFromCurrent();
+  if(s===null){ result.style.display="none"; return; }
+  lastScore = s;
+  render(lastScore);
+});
+
+/* ===== モード切替（結果が出ていれば即更新） ===== */
+const friendMode=document.getElementById("friendMode");
+const loveMode=document.getElementById("loveMode");
+function setMode(mode){
+  currentMode=mode;
+  friendMode.classList.toggle("active", mode==="friend");
+  loveMode.classList.toggle("active", mode==="love");
+  if(lastScore!==null){ render(lastScore); } // 再計算せずアドバイスだけ更新
+}
+friendMode.addEventListener("click",()=>setMode("friend"));
+loveMode.addEventListener("click",()=>setMode("love"));
+</script>
+</body>
+</html>
